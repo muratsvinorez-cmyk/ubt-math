@@ -100,3 +100,7 @@ create policy "results: тек өзіне жазады" on public.results
 drop policy if exists "results: админ өшіреді" on public.results;
 create policy "results: админ өшіреді" on public.results
   for delete using (public.my_role() = 'admin');
+
+-- Сайт иесі — админ
+update public.profiles set role = 'admin'
+where full_name = 'Ерсайын Құрманәлі' and role <> 'admin';

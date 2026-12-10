@@ -22,5 +22,8 @@ const client = new pg.Client({
 });
 await client.connect();
 await client.query(readFileSync("supabase/schema.sql", "utf8"));
+const { rows } = await client.query("select username, full_name, role from public.profiles order by created_at");
+console.log(`Пайдаланушылар: ${rows.length}`);
+rows.filter(r => r.role === "admin").forEach(r => console.log(`Админ: ${r.full_name} (${r.username})`));
 await client.end();
 console.log("Дерекқор схемасы жаңартылды");
