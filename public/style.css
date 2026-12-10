@@ -68,3 +68,8 @@ nav { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 tr.click { cursor: pointer; } tr.click:hover td { background: #eef4ff; }
 select { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); font-size: 14px; }
 .hint { font-size: 13px; color: var(--muted); }
+textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px; font: inherit; font-size: 15px; resize: vertical; }
+.btn.small { padding: 5px 10px; font-size: 13px; }
+.warn { background: #fff7ed; border: 1px solid #fed7aa; padding: 8px 12px; border-radius: 8px; font-size: 14px; }
+code { background: var(--bg); padding: 2px 6px; border-radius: 6px; font-size: 14px; }
+@media print { header, footer, nav, .row, #acc textarea, #acc .hint, #main, .lead, h1 { display: none !important; } }

@@ -185,7 +185,7 @@ function renderResult(t) {
       <div class="score">${t.got} / ${t.max}</div>
       <p class="lead">${pct}% · ${pct >= 80 ? "Керемет нәтиже! 🎉" : pct >= 50 ? "Жақсы, бірақ әлі де дайындалу керек 💪" : "Тақырыптарды қайталап, қайта тапсырып көріңіз 📚"}</p>
       <table><tr><th>Пән</th><th>Балл</th></tr>${rows}</table>
-      <div class="row" style="justify-content:center"><a class="btn" href="#/">Басты бетке</a>${typeof Auth !== "undefined" && Auth.profile ? '<a class="btn ghost" href="#/cabinet">Кабинетке</a>' : '<a class="btn ghost" href="#/register">Нәтижені сақтау үшін тіркеліңіз</a>'}</div>
+      <div class="row" style="justify-content:center"><a class="btn" href="#/">Басты бетке</a>${typeof Auth !== "undefined" && Auth.profile ? '<a class="btn ghost" href="#/cabinet">Кабинетке</a>' : '<a class="btn ghost" href="#/login">Нәтижені сақтау үшін кіріңіз</a>'}</div>
     </div>
     <h2>Жауаптарды талдау</h2>
     <div class="card">${review}</div>`;

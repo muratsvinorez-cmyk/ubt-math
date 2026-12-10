@@ -48,6 +48,18 @@ const Auth = {
     await this.signIn(login, password);
   },
 
+  async api(payload) {
+    const { data } = await this.sb.auth.getSession();
+    const r = await fetch("/api/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session ? data.session.access_token : ""}` },
+      body: JSON.stringify(payload),
+    });
+    const out = await r.json().catch(() => ({ error: "Сервер жауап бермеді" }));
+    if (!r.ok) throw new Error(out.error || "Қате");
+    return out;
+  },
+
   async signOut() { await this.sb.auth.signOut(); location.hash = "#/"; },
 
   async saveResult(item, details) {
@@ -80,7 +92,7 @@ function loginPage(mode) {
         <div class="err" id="err"></div>
         <button class="btn" type="submit">${reg ? "Тіркелу" : "Кіру"}</button>
       </form>
-      <p class="switch">${reg ? 'Аккаунтыңыз бар ма? <a href="#/login">Кіру</a>' : 'Аккаунт жоқ па? <a href="#/register">Тіркелу</a>'}</p>
+      <p class="switch">${reg ? 'Аккаунтыңыз бар ма? <a href="#/login">Кіру</a>' : 'Логин мен құпиясөзді мұғаліміңізден алыңыз.'}</p>
     </div>`;
   const form = document.getElementById("authForm");
   form.onsubmit = async e => {
@@ -109,8 +121,10 @@ async function cabinetPage() {
   app.innerHTML = `<h1>Жеке кабинет</h1><p class="lead">${esc(p.full_name || p.username)} · ${ROLE_NAMES[p.role]} · логин: ${esc(p.username)}</p><div id="cab">Жүктелуде…</div>`;
   const box = document.getElementById("cab");
   if (p.role === "student") return studentView(box, p.id);
-  if (p.role === "teacher") return teacherView(box);
-  return adminView(box);
+  box.innerHTML = `<div id="acc"></div><div id="main"></div>`;
+  accountsSection(document.getElementById("acc"), p.role);
+  if (p.role === "teacher") return teacherView(document.getElementById("main"));
+  return adminView(document.getElementById("main"));
 }
 
 async function studentView(box, userId, heading) {
@@ -143,12 +157,21 @@ async function teacherView(box) {
   });
   const students = profs || [];
   box.innerHTML = `<h2>Оқушылар (${students.length})</h2>
-    ${students.length ? `<table><tr><th>Аты-жөні</th><th>Логин</th><th>Тест саны</th><th>Орташа %</th><th>Соңғы тест</th></tr>
+    ${students.length ? `<table><tr><th>Аты-жөні</th><th>Логин</th><th>Тест саны</th><th>Орташа %</th><th>Соңғы тест</th><th></th></tr>
       ${students.map(s => { const st = stats[s.id] || { n: 0, sum: 0 };
-        return `<tr class="click" data-id="${s.id}" data-name="${esc(s.full_name || s.username)}"><td>${esc(s.full_name || "—")}</td><td>${esc(s.username)}</td><td>${st.n}</td><td>${st.n ? Math.round(st.sum / st.n) + "%" : "—"}</td><td>${st.last ? fmtDate(st.last) : "—"}</td></tr>`; }).join("")}</table>
+        return `<tr class="click" data-id="${s.id}" data-name="${esc(s.full_name || s.username)}"><td>${esc(s.full_name || "—")}</td><td>${esc(s.username)}</td><td>${st.n}</td><td>${st.n ? Math.round(st.sum / st.n) + "%" : "—"}</td><td>${st.last ? fmtDate(st.last) : "—"}</td><td><button class="btn ghost small" data-reset="${s.id}">Құпиясөзді жаңарту</button></td></tr>`; }).join("")}</table>
       <p class="hint">Оқушының нәтижелерін көру үшін жолды басыңыз.</p>`
       : `<div class="card"><p>Әзірге тіркелген оқушы жоқ.</p></div>`}
     <div id="detail"></div>`;
+  box.querySelectorAll("[data-reset]").forEach(b => b.onclick = async e => {
+    e.stopPropagation();
+    b.disabled = true;
+    try {
+      const r = await Auth.api({ action: "reset", userId: b.dataset.reset });
+      showCredentials([{ full_name: r.full_name, username: r.username, password: r.password }], "Жаңа құпиясөз");
+    } catch (err) { alertBox(err.message); }
+    b.disabled = false;
+  });
   box.querySelectorAll("tr.click").forEach(tr => tr.onclick = () => {
     const d = document.getElementById("detail");
     studentView(d, tr.dataset.id, `<h2>${esc(tr.dataset.name)} — нәтижелері</h2>`).then(() => d.scrollIntoView({ behavior: "smooth" }));
@@ -178,4 +201,64 @@ async function adminView(box) {
     document.getElementById("saveMsg").textContent = error ? "Қате: " + error.message : "✅ Рөл сақталды.";
   });
   teacherView(document.getElementById("teach"));
+}
+
+// ---------- Аккаунт жасау ----------
+function accountsSection(box, role) {
+  box.innerHTML = `
+    <div class="card">
+      <h2 style="margin-top:0">Оқушыларға логин мен құпиясөз жасау</h2>
+      <p class="hint">Әр жолға бір адамның аты-жөнін жазыңыз (бір рет 100-ге дейін). Логин мен құпиясөз автоматты түрде жасалады.</p>
+      <textarea id="names" rows="6" placeholder="Айгерім Серікқызы&#10;Нұрлан Әбдіров&#10;Дана Қасымова"></textarea>
+      <div class="row">
+        ${role === "admin" ? `<select id="newRole"><option value="student">Оқушы</option><option value="teacher">Мұғалім</option></select>` : ""}
+        <button class="btn" id="createBtn">Аккаунттарды жасау</button>
+      </div>
+      <div class="err" id="accErr"></div>
+      <div id="creds"></div>
+    </div>`;
+  document.getElementById("createBtn").onclick = async () => {
+    const names = document.getElementById("names").value.split("\n").map(s => s.trim()).filter(Boolean);
+    const err = document.getElementById("accErr"), btn = document.getElementById("createBtn");
+    err.textContent = "";
+    if (!names.length) { err.textContent = "Кемінде бір аты-жөнін жазыңыз."; return; }
+    btn.disabled = true; btn.textContent = "Жасалуда…";
+    try {
+      const sel = document.getElementById("newRole");
+      const r = await Auth.api({ action: "create", names, role: sel ? sel.value : "student" });
+      document.getElementById("names").value = "";
+      showCredentials(r.created, "Жасалған аккаунттар");
+      if (Auth.profile.role === "teacher") teacherView(document.getElementById("main"));
+      else adminView(document.getElementById("main"));
+    } catch (e2) { err.textContent = e2.message; }
+    btn.disabled = false; btn.textContent = "Аккаунттарды жасау";
+  };
+}
+
+function showCredentials(list, title) {
+  const box = document.getElementById("creds") || document.getElementById("acc");
+  const text = list.map(c => `${c.full_name}\tЛогин: ${c.username}\tҚұпиясөз: ${c.password}`).join("\n");
+  const csv = "Аты-жөні,Логин,Құпиясөз\n" + list.map(c => `"${c.full_name.replace(/"/g, '""')}",${c.username},${c.password}`).join("\n");
+  box.innerHTML = `
+    <h3>${esc(title)}</h3>
+    <p class="warn">⚠️ Құпиясөздер тек қазір көрсетіледі. Көшіріп алыңыз немесе файлға сақтаңыз.</p>
+    <table><tr><th>Аты-жөні</th><th>Логин</th><th>Құпиясөз</th></tr>
+      ${list.map(c => `<tr><td>${esc(c.full_name)}</td><td><code>${esc(c.username)}</code></td><td><code>${esc(c.password)}</code></td></tr>`).join("")}</table>
+    <div class="row">
+      <button class="btn ghost" id="copyCreds">Көшіру</button>
+      <a class="btn ghost" id="dlCreds" download="ubt-math-logins.csv">CSV жүктеу</a>
+      <button class="btn ghost" onclick="window.print()">Басып шығару</button>
+    </div>`;
+  document.getElementById("dlCreds").href = "data:text/csv;charset=utf-8," + encodeURIComponent("\uFEFF" + csv);
+  document.getElementById("copyCreds").onclick = async e => {
+    try { await navigator.clipboard.writeText("Сайт: https://ubt-math.vercel.app\n" + text); e.target.textContent = "✅ Көшірілді"; }
+    catch { e.target.textContent = "Көшіру мүмкін болмады"; }
+  };
+  box.scrollIntoView({ behavior: "smooth" });
+}
+
+function alertBox(msg) {
+  const d = document.createElement("div");
+  d.className = "card err"; d.textContent = msg;
+  app.prepend(d); setTimeout(() => d.remove(), 5000);
 }

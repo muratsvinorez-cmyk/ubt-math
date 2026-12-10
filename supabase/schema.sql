@@ -104,3 +104,6 @@ create policy "results: админ өшіреді" on public.results
 -- Сайт иесі — админ
 update public.profiles set role = 'admin'
 where full_name = 'Ерсайын Құрманәлі' and role <> 'admin';
+
+-- Оқушыны кім жасағаны (мұғалім/админ)
+alter table public.profiles add column if not exists created_by uuid references public.profiles(id) on delete set null;
