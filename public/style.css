@@ -56,3 +56,15 @@ th { background: #f2f4f7; }
 .res-item { border-left: 4px solid var(--border); padding-left: 12px; margin-bottom: 18px; }
 .res-item.okb { border-color: var(--ok); } .res-item.badb { border-color: var(--bad); } .res-item.half { border-color: #f59e0b; }
 @media (max-width: 560px) { h1 { font-size: 24px; } nav a { margin-left: 12px; } }
+.auth { max-width: 420px; margin: 20px auto; }
+.auth label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 12px; }
+.auth input { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 16px; }
+.auth input:focus { outline: none; border-color: var(--primary); }
+.auth .btn { width: 100%; margin-top: 6px; }
+.err { color: var(--bad); font-size: 14px; min-height: 20px; margin-bottom: 6px; }
+.switch { text-align: center; margin-top: 14px; font-size: 14px; }
+nav { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.who { margin-left: 18px; font-size: 14px; font-weight: 600; }
+tr.click { cursor: pointer; } tr.click:hover td { background: #eef4ff; }
+select { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); font-size: 14px; }
+.hint { font-size: 13px; color: var(--muted); }

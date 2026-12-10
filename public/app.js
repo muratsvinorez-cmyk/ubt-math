@@ -164,8 +164,9 @@ function totals() {
   return { got, max, by };
 }
 
-function finishPractice() { const t = totals(); saveHistory({ date: Date.now(), title: state.title + " (жаттығу)", got: t.got, max: t.max }); renderResult(t); }
-function finishExam() { if (!state || state.done) return; state.done = true; stopTimer(); const t = totals(); saveHistory({ date: Date.now(), title: "ҰБТ сынағы", got: t.got, max: t.max }); renderResult(t); }
+function record(title, t) { const item = { date: Date.now(), title, got: t.got, max: t.max }; saveHistory(item); if (typeof Auth !== "undefined") Auth.saveResult(item, t.by); }
+function finishPractice() { const t = totals(); record(state.title + " (жаттығу)", t); renderResult(t); }
+function finishExam() { if (!state || state.done) return; state.done = true; stopTimer(); const t = totals(); record("ҰБТ сынағы", t); renderResult(t); }
 
 function renderResult(t) {
   const pct = Math.round((t.got / t.max) * 100);
@@ -184,7 +185,7 @@ function renderResult(t) {
       <div class="score">${t.got} / ${t.max}</div>
       <p class="lead">${pct}% · ${pct >= 80 ? "Керемет нәтиже! 🎉" : pct >= 50 ? "Жақсы, бірақ әлі де дайындалу керек 💪" : "Тақырыптарды қайталап, қайта тапсырып көріңіз 📚"}</p>
       <table><tr><th>Пән</th><th>Балл</th></tr>${rows}</table>
-      <div class="row" style="justify-content:center"><a class="btn" href="#/">Басты бетке</a><a class="btn ghost" href="#/history">Барлық нәтижелер</a></div>
+      <div class="row" style="justify-content:center"><a class="btn" href="#/">Басты бетке</a>${typeof Auth !== "undefined" && Auth.profile ? '<a class="btn ghost" href="#/cabinet">Кабинетке</a>' : '<a class="btn ghost" href="#/register">Нәтижені сақтау үшін тіркеліңіз</a>'}</div>
     </div>
     <h2>Жауаптарды талдау</h2>
     <div class="card">${review}</div>`;
@@ -209,7 +210,10 @@ function route() {
   if (p[0] === "practice" && SUBJECTS[p[1]]) startPractice(p[1]);
   else if (p[0] === "exam") startExam();
   else if (p[0] === "history") history();
+  else if (p[0] === "login") loginPage("login");
+  else if (p[0] === "register") loginPage("register");
+  else if (p[0] === "cabinet") cabinetPage();
+  else if (p[0] === "logout") Auth.signOut();
   else home();
 }
 window.addEventListener("hashchange", route);
-route();
