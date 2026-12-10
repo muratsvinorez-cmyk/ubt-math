@@ -38,8 +38,8 @@ function home() {
     </div>
     <h2>Жаттығу</h2>
     <div class="grid">
-      <div class="card"><h3>Математикалық сауаттылық</h3><p>${s} сұрақ · жауап бірден тексеріледі</p><a class="btn" href="#/practice/matsauat">Бастау</a></div>
-      <div class="card"><h3>Математика (бейіндік)</h3><p>${m} сұрақ · контекстік және бірнеше жауапты тапсырмалар</p><a class="btn" href="#/practice/math">Бастау</a></div>
+      <div class="card"><h3>Математикалық сауаттылық</h3><p>${s} сұрақ · жауап бірден тексеріледі</p><a class="btn" href="#/practice/matsauat">Бастау</a> <span class="lvlinks">${Object.keys(LEVELS).map(l => `<a href="#/practice/matsauat/all/${l}">${l}</a>`).join("")}</span></div>
+      <div class="card"><h3>Математика (бейіндік)</h3><p>${m} сұрақ · контекстік және бірнеше жауапты тапсырмалар</p><a class="btn" href="#/practice/math">Бастау</a> <span class="lvlinks">${Object.keys(LEVELS).map(l => `<a href="#/practice/math/all/${l}">${l}</a>`).join("")}</span></div>
     </div>
     <h2>Оқу мақсаттары</h2>
     <div class="card"><p>Спецификацияның барлық тақырыптары мен оқу мақсаттары. Әр мақсат бойынша бөлек жаттығуға болады.</p><a class="btn" href="#/goals/matsauat">Мақсаттарды көру</a></div>
@@ -56,14 +56,15 @@ function home() {
     </p></div>`;
 }
 
-function startPractice(key, filter) {
+function startPractice(key, filter, level) {
   stopTimer();
   const subj = SUBJECTS[key];
   let qs = subj.questions, title = subj.name;
+  if (level && LEVELS[level]) { qs = qs.filter(q => levelOf(q) === level); title += ` · ${level} деңгей`; }
   if (filter) {
     qs = qs.filter(q => q.goal && (q.goal === filter || q.goal.startsWith(filter + ".")));
     const info = goalInfo(filter);
-    title = `${subj.name} · ${filter}`;
+    title = `${title} · ${filter}`;
     if (!qs.length) {
       app.innerHTML = `<div class="card"><h2 style="margin-top:0">${esc(filter)}</h2><p>${info ? esc(info.text) : ""}</p><p>Бұл мақсат бойынша сұрақтар әлі қосылмаған.</p><a class="btn" href="#/goals/${key}">Оқу мақсаттарына оралу</a></div>`;
       return;
@@ -72,6 +73,11 @@ function startPractice(key, filter) {
   state = { mode: "practice", key, title, qs: shuffle(qs), i: 0, sel: {}, checked: {} };
   renderQuestion();
 }
+
+// ---------- Деңгейлер ----------
+const LEVELS = { A: "A — базалық", B: "B — орташа", C: "C — жоғары" };
+const levelOf = q => q.level || "A";
+let goalLevel = "all";
 
 // ---------- Оқу мақсаттары ----------
 function goalInfo(code) {
@@ -82,7 +88,8 @@ function goalInfo(code) {
   }
   return null;
 }
-function countQ(subj, code) { return SUBJECTS[subj].questions.filter(q => q.goal && (q.goal === code || q.goal.startsWith(code + "."))).length; }
+function countQ(subj, code) { return SUBJECTS[subj].questions.filter(q => q.goal && (q.goal === code || q.goal.startsWith(code + ".")) && (goalLevel === "all" || levelOf(q) === goalLevel)).length; }
+function practiceLink(subj, code) { return `#/practice/${subj}/${encodeURIComponent(code)}${goalLevel === "all" ? "" : "/" + goalLevel}`; }
 
 function goalsPage(subj) {
   stopTimer();
@@ -95,6 +102,10 @@ function goalsPage(subj) {
       <a class="${subj === "matsauat" ? "active" : ""}" href="#/goals/matsauat">Математикалық сауаттылық</a>
       <a class="${subj === "math" ? "active" : ""}" href="#/goals/math">Математика</a>
     </div>
+    <div class="tabs levels">
+      <span class="lbl">Деңгей:</span>
+      ${[["all", "Барлығы"], ...Object.entries(LEVELS)].map(([k, v]) => `<a href="#" data-lv="${k}" class="${goalLevel === k ? "active" : ""}">${v}</a>`).join("")}
+    </div>
     ${GOALS[subj].map(sec => `
       <div class="card goal-sec">
         <h2>${sec.code}. ${esc(sec.name)}</h2>
@@ -103,16 +114,21 @@ function goalsPage(subj) {
             <summary><span class="tag">${t.code}</span> ${esc(t.name)} <span class="qcount">${n} сұрақ</span></summary>
             <ul class="goals">${t.goals.map(g => { const k = countQ(subj, g.code); return `
               <li><span class="code">${g.code}</span><span class="gtext"><b>${esc(g.short)}</b> — ${esc(g.text)}</span>
-                ${k ? `<a class="btn small" href="#/practice/${subj}/${encodeURIComponent(g.code)}">Жаттығу (${k})</a>` : `<span class="qcount">сұрақ жоқ</span>`}</li>`; }).join("")}
+                ${k ? `<a class="btn small" href="${practiceLink(subj, g.code)}">Жаттығу (${k})</a>` : `<span class="qcount">сұрақ жоқ</span>`}</li>`; }).join("")}
             </ul>
-            ${n ? `<a class="btn ghost small" href="#/practice/${subj}/${encodeURIComponent(t.code)}">Тақырып бойынша жаттығу (${n})</a>` : ""}
+            ${n ? `<a class="btn ghost small" href="${practiceLink(subj, t.code)}">Тақырып бойынша жаттығу (${n})</a>` : ""}
           </details>`; }).join("")}
       </div>`).join("")}`;
+  app.querySelectorAll("[data-lv]").forEach(a => a.onclick = e => { e.preventDefault(); goalLevel = a.dataset.lv; goalsPage(subj); });
 }
 
 function startExam() {
   stopTimer();
-  const ms = shuffle(SUBJECTS.matsauat.questions).slice(0, SUBJECTS.matsauat.examCount).map(q => ({ ...q, subj: "matsauat" }));
+  const pool = shuffle(SUBJECTS.matsauat.questions), want = { A: 5, B: 3, C: 2 }, picked = [];
+  pool.forEach(q => { const l = levelOf(q); if (want[l] > 0) { want[l]--; picked.push(q); } });
+  pool.forEach(q => { if (picked.length < SUBJECTS.matsauat.examCount && !picked.includes(q)) picked.push(q); });
+  const order = { A: 0, B: 1, C: 2 };
+  const ms = picked.slice(0, SUBJECTS.matsauat.examCount).sort((a, b) => order[levelOf(a)] - order[levelOf(b)]).map(q => ({ ...q, subj: "matsauat" }));
   const math = SUBJECTS.math.questions;
   const ordered = [...math.filter(q => q.type === "single" && !q.context), ...math.filter(q => q.context), ...math.filter(q => q.type === "multi")]
     .map(q => ({ ...q, subj: "math" }));
@@ -161,6 +177,7 @@ function renderQuestion() {
     <div class="progress"><div style="width:${((s.i + 1) / s.qs.length) * 100}%"></div></div>
     <div class="card">
       ${q.context ? `<div class="context">${esc(q.context)}</div>` : ""}
+      <span class="lv lv-${levelOf(q)}">${LEVELS[levelOf(q)]}</span>
       ${q.goal ? `<div class="goal-tag" title="${esc((goalInfo(q.goal) || {}).text || "")}">${esc(q.goal)} · <b>${esc((goalInfo(q.goal) || {}).short || "")}</b> — ${esc((goalInfo(q.goal) || {}).text || "")}</div>` : ""}
       <p class="qtext">${esc(q.q)}</p>
       <div class="hint">${q.type === "multi" ? "Бір немесе бірнеше дұрыс жауапты таңдаңыз (2 балл)" : "Бір дұрыс жауапты таңдаңыз (1 балл)"}</div>
@@ -259,7 +276,7 @@ function history() {
 function route() {
   const h = location.hash.replace(/^#/, "") || "/";
   const p = h.split("/").filter(Boolean);
-  if (p[0] === "practice" && SUBJECTS[p[1]]) startPractice(p[1], p[2] ? decodeURIComponent(p[2]) : null);
+  if (p[0] === "practice" && SUBJECTS[p[1]]) startPractice(p[1], p[2] && p[2] !== "all" ? decodeURIComponent(p[2]) : null, p[3] || null);
   else if (p[0] === "goals") goalsPage(p[1] || "matsauat");
   else if (p[0] === "monitoring") monitoringPage(p[1] || "matsauat", p[2] || "all", p[3] || "topics");
   else if (p[0] === "exam") startExam();
