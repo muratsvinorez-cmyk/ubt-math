@@ -78,7 +78,7 @@ function goalInfo(code) {
   for (const subj in GOALS) for (const sec of GOALS[subj]) for (const t of sec.topics) {
     if (t.code === code) return { subj, text: t.name, topic: t, section: sec };
     const g = t.goals.find(g => g.code === code);
-    if (g) return { subj, text: g.text, topic: t, section: sec };
+    if (g) return { subj, text: g.text, short: g.short, topic: t, section: sec };
   }
   return null;
 }
@@ -89,8 +89,8 @@ function goalsPage(subj) {
   if (!GOALS[subj]) subj = "matsauat";
   const total = GOALS[subj].reduce((n, s) => n + s.topics.reduce((m, t) => m + t.goals.length, 0), 0);
   app.innerHTML = `
-    <h1>Оқу мақсаттары</h1>
-    <p class="lead">ҰТО спецификациясы (2026 жылдан бастап) негізінде · ${total} мақсат. Мақсатты таңдап, сол бойынша жаттығыңыз.</p>
+    <h1>Тақырыптар мен тақырыпшалар</h1>
+    <p class="lead">ҰТО спецификациясы (2026 жылдан бастап) негізінде · ${total} тақырыпша (оқу мақсаты). Тақырыпты ашып, тақырыпша бойынша жаттығыңыз.</p>
     <div class="tabs">
       <a class="${subj === "matsauat" ? "active" : ""}" href="#/goals/matsauat">Математикалық сауаттылық</a>
       <a class="${subj === "math" ? "active" : ""}" href="#/goals/math">Математика</a>
@@ -102,7 +102,7 @@ function goalsPage(subj) {
           <details>
             <summary><span class="tag">${t.code}</span> ${esc(t.name)} <span class="qcount">${n} сұрақ</span></summary>
             <ul class="goals">${t.goals.map(g => { const k = countQ(subj, g.code); return `
-              <li><span class="code">${g.code}</span><span class="gtext">${esc(g.text)}</span>
+              <li><span class="code">${g.code}</span><span class="gtext"><b>${esc(g.short)}</b> — ${esc(g.text)}</span>
                 ${k ? `<a class="btn small" href="#/practice/${subj}/${encodeURIComponent(g.code)}">Жаттығу (${k})</a>` : `<span class="qcount">сұрақ жоқ</span>`}</li>`; }).join("")}
             </ul>
             ${n ? `<a class="btn ghost small" href="#/practice/${subj}/${encodeURIComponent(t.code)}">Тақырып бойынша жаттығу (${n})</a>` : ""}
@@ -161,7 +161,7 @@ function renderQuestion() {
     <div class="progress"><div style="width:${((s.i + 1) / s.qs.length) * 100}%"></div></div>
     <div class="card">
       ${q.context ? `<div class="context">${esc(q.context)}</div>` : ""}
-      ${q.goal ? `<div class="goal-tag" title="${esc((goalInfo(q.goal) || {}).text || "")}">${esc(q.goal)} · ${esc((goalInfo(q.goal) || {}).text || "")}</div>` : ""}
+      ${q.goal ? `<div class="goal-tag" title="${esc((goalInfo(q.goal) || {}).text || "")}">${esc(q.goal)} · <b>${esc((goalInfo(q.goal) || {}).short || "")}</b> — ${esc((goalInfo(q.goal) || {}).text || "")}</div>` : ""}
       <p class="qtext">${esc(q.q)}</p>
       <div class="hint">${q.type === "multi" ? "Бір немесе бірнеше дұрыс жауапты таңдаңыз (2 балл)" : "Бір дұрыс жауапты таңдаңыз (1 балл)"}</div>
       ${opts}
@@ -261,7 +261,7 @@ function route() {
   const p = h.split("/").filter(Boolean);
   if (p[0] === "practice" && SUBJECTS[p[1]]) startPractice(p[1], p[2] ? decodeURIComponent(p[2]) : null);
   else if (p[0] === "goals") goalsPage(p[1] || "matsauat");
-  else if (p[0] === "monitoring") monitoringPage(p[1] || "matsauat", p[2] || "all");
+  else if (p[0] === "monitoring") monitoringPage(p[1] || "matsauat", p[2] || "all", p[3] || "topics");
   else if (p[0] === "exam") startExam();
   else if (p[0] === "history") history();
   else if (p[0] === "login") loginPage("login");
@@ -276,8 +276,8 @@ function goalTable(byGoal, title) {
   const rows = Object.entries(byGoal || {}).map(([code, v]) => ({ code, ...v, p: v.max ? Math.round((v.got / v.max) * 100) : 0 })).sort((a, b) => a.p - b.p);
   if (!rows.length) return "";
   return `<h2>${esc(title)}</h2>
-    <table><tr><th>Код</th><th>Оқу мақсаты</th><th>Балл</th><th>%</th></tr>
+    <table><tr><th>Код</th><th>Тақырыпша</th><th>Балл</th><th>%</th></tr>
     ${rows.map(r => { const info = goalInfo(r.code); const subj = info ? info.subj : "";
-      return `<tr><td><a href="#/practice/${subj}/${encodeURIComponent(r.code)}">${esc(r.code)}</a></td><td>${esc(info ? info.text : "")}</td><td>${r.got} / ${r.max}</td><td><span class="pct ${r.p >= 80 ? "hi" : r.p >= 50 ? "mid" : "lo"}">${r.p}%</span></td></tr>`; }).join("")}
+      return `<tr><td><a href="#/practice/${subj}/${encodeURIComponent(r.code)}">${esc(r.code)}</a></td><td><b>${esc(info && info.short ? info.short : "")}</b>${info && info.short ? " — " : ""}${esc(info ? info.text : "")}</td><td>${r.got} / ${r.max}</td><td><span class="pct ${r.p >= 80 ? "hi" : r.p >= 50 ? "mid" : "lo"}">${r.p}%</span></td></tr>`; }).join("")}
     </table><p class="hint">Әлсіз мақсаттар жоғарыда. Кодты басып, сол мақсат бойынша жаттығуға болады.</p>`;
 }
