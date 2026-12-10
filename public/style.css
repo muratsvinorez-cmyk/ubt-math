@@ -91,3 +91,12 @@ ul.goals .gtext { flex: 1; }
 .goal-tag { display: block; max-width: 100%; overflow-wrap: anywhere; font-size: 12px; color: var(--primary); background: #eef4ff; border-radius: 6px; padding: 3px 8px; margin-bottom: 8px; }
 .pct { font-weight: 700; padding: 2px 8px; border-radius: 8px; }
 .pct.hi { background: #ecfdf3; color: var(--ok); } .pct.mid { background: #fff7ed; color: #c2410c; } .pct.lo { background: #fef2f2; color: var(--bad); }
+.scroll { overflow-x: auto; margin: 14px 0; border-radius: var(--radius); border: 1px solid var(--border); }
+table.mon { border-radius: 0; }
+table.mon th, table.mon td { text-align: center; padding: 8px 6px; white-space: nowrap; }
+table.mon .sticky { position: sticky; left: 0; background: var(--card); text-align: left; z-index: 1; min-width: 150px; }
+table.mon th.sticky { background: #f2f4f7; }
+table.mon tr.avg td { background: #f9fafb; font-weight: 700; }
+.empty { color: #c0c4cc; }
+.warnbox { border-color: #fecaca; background: #fff7f7; margin: 14px 0; font-size: 14px; }
+main { max-width: 1100px; }

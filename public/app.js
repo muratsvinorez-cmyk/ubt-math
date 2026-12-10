@@ -261,6 +261,7 @@ function route() {
   const p = h.split("/").filter(Boolean);
   if (p[0] === "practice" && SUBJECTS[p[1]]) startPractice(p[1], p[2] ? decodeURIComponent(p[2]) : null);
   else if (p[0] === "goals") goalsPage(p[1] || "matsauat");
+  else if (p[0] === "monitoring") monitoringPage(p[1] || "matsauat", p[2] || "all");
   else if (p[0] === "exam") startExam();
   else if (p[0] === "history") history();
   else if (p[0] === "login") loginPage("login");

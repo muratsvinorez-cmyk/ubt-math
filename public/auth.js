@@ -76,7 +76,7 @@ function renderNav() {
   if (!nav) return;
   const p = Auth.profile;
   nav.innerHTML = `<a href="#/">Басты бет</a><a href="#/goals/matsauat">Мақсаттар</a>` + (p
-    ? `<a href="#/cabinet">Кабинет</a><span class="who">${esc(p.full_name || p.username)} <span class="tag">${ROLE_NAMES[p.role]}</span></span><a href="#/logout">Шығу</a>`
+    ? `<a href="#/cabinet">Кабинет</a>${["teacher", "admin"].includes(p.role) ? `<a href="#/monitoring/matsauat/all">Мониторинг</a>` : ""}<span class="who">${esc(p.full_name || p.username)} <span class="tag">${ROLE_NAMES[p.role]}</span></span><a href="#/logout">Шығу</a>`
     : `<a href="#/history">Нәтижелер</a><a href="#/login">Кіру</a>`);
 }
 
@@ -124,7 +124,7 @@ async function cabinetPage() {
   app.innerHTML = `<h1>Жеке кабинет</h1><p class="lead">${esc(p.full_name || p.username)} · ${ROLE_NAMES[p.role]} · логин: ${esc(p.username)}</p><div id="cab">Жүктелуде…</div>`;
   const box = document.getElementById("cab");
   if (p.role === "student") return studentView(box, p.id);
-  box.innerHTML = `<div id="acc"></div><div id="main"></div>`;
+  box.innerHTML = `<div class="card"><b>Мониторинг:</b> оқушылардың тақырыптар бойынша нәтижесі. <a class="btn small" href="#/monitoring/matsauat/all">Ашу</a></div><div id="acc"></div><div id="main"></div>`;
   accountsSection(document.getElementById("acc"), p.role);
   if (p.role === "teacher") return teacherView(document.getElementById("main"));
   return adminView(document.getElementById("main"));
@@ -278,4 +278,88 @@ function aggregateGoals(results) {
     });
   });
   return agg;
+}
+
+// ---------- Мониторинг (мұғалім/админ) ----------
+const PERIODS = { all: "Барлық уақыт", "30": "Соңғы 30 күн", "7": "Соңғы 7 күн" };
+const topicOf = code => code.split(".").slice(0, 2).join(".");
+
+async function monitoringPage(subj, period) {
+  stopTimer();
+  if (!Auth.profile || !["teacher", "admin"].includes(Auth.profile.role)) { location.hash = Auth.profile ? "#/cabinet" : "#/login"; return; }
+  if (!GOALS[subj]) subj = "matsauat";
+  if (!PERIODS[period]) period = "all";
+  const topics = GOALS[subj].flatMap(s => s.topics);
+  app.innerHTML = `
+    <h1>Мониторинг</h1>
+    <p class="lead">Оқушылардың спецификация тақырыптары бойынша нәтижесі (%). Ұяшықтағы сан — сол тақырыптағы сұрақтардан жинаған балл үлесі.</p>
+    <div class="tabs">
+      <a class="${subj === "matsauat" ? "active" : ""}" href="#/monitoring/matsauat/${period}">Математикалық сауаттылық</a>
+      <a class="${subj === "math" ? "active" : ""}" href="#/monitoring/math/${period}">Математика</a>
+      <span style="flex:1"></span>
+      ${Object.entries(PERIODS).map(([k, v]) => `<a class="${k === period ? "active" : ""}" href="#/monitoring/${subj}/${k}">${v}</a>`).join("")}
+    </div>
+    <div id="mon">Жүктелуде…</div>`;
+
+  let q = Auth.sb.from("results").select("user_id,details,created_at");
+  if (period !== "all") q = q.gte("created_at", new Date(Date.now() - (+period) * 864e5).toISOString());
+  const [{ data: profs }, { data: res }] = await Promise.all([
+    Auth.sb.from("profiles").select("id,full_name,username").eq("role", "student").order("full_name"),
+    q,
+  ]);
+  const students = profs || [];
+  const cell = {}, cls = {}, tests = {};
+  (res || []).forEach(r => {
+    const goals = r.details && r.details.goals;
+    if (!goals) return;
+    let touched = false;
+    Object.entries(goals).forEach(([code, v]) => {
+      const t = topicOf(code);
+      if (!topics.some(x => x.code === t)) return;
+      touched = true;
+      const k = r.user_id + "|" + t;
+      cell[k] = cell[k] || { got: 0, max: 0 }; cell[k].got += v.got; cell[k].max += v.max;
+      cls[t] = cls[t] || { got: 0, max: 0 }; cls[t].got += v.got; cls[t].max += v.max;
+    });
+    if (touched) tests[r.user_id] = (tests[r.user_id] || 0) + 1;
+  });
+  const pctOf = v => (v && v.max ? Math.round((v.got / v.max) * 100) : null);
+  const badge = p => (p === null ? `<span class="empty">—</span>` : `<span class="pct ${p >= 80 ? "hi" : p >= 50 ? "mid" : "lo"}">${p}</span>`);
+  const totalOf = id => { let g = 0, m = 0; topics.forEach(t => { const v = cell[id + "|" + t.code]; if (v) { g += v.got; m += v.max; } }); return pctOf({ got: g, max: m }); };
+
+  const box = document.getElementById("mon");
+  if (!students.length) { box.innerHTML = `<div class="card"><p>Әзірге оқушы жоқ. Кабинетте оқушыларға логин жасаңыз.</p><a class="btn" href="#/cabinet">Кабинетке</a></div>`; return; }
+
+  const weak = topics.map(t => ({ t, p: pctOf(cls[t.code]) })).filter(x => x.p !== null).sort((a, b) => a.p - b.p).slice(0, 3);
+  const active = students.filter(s => tests[s.id]).length;
+  box.innerHTML = `
+    <div class="facts">
+      <div class="fact"><b>${students.length}</b><span>оқушы</span></div>
+      <div class="fact"><b>${active}</b><span>тест тапсырғандар</span></div>
+      <div class="fact"><b>${(() => { let g = 0, m = 0; Object.values(cls).forEach(v => { g += v.got; m += v.max; }); const p = pctOf({ got: g, max: m }); return p === null ? "—" : p + "%"; })()}</b><span>сынып бойынша орташа</span></div>
+    </div>
+    ${weak.length ? `<div class="card warnbox"><b>Ең әлсіз тақырыптар:</b> ${weak.map(x => `<a href="#/practice/${subj}/${encodeURIComponent(x.t.code)}">${x.t.code}</a> ${esc(x.t.name)} — <b>${x.p}%</b>`).join("; ")}</div>` : `<div class="card"><p>Бұл кезеңде тақырыптар бойынша нәтиже жоқ. Оқушылар тест тапсырғанда кесте толады.</p></div>`}
+    <div class="scroll">
+    <table class="mon">
+      <tr><th class="sticky">Оқушы</th><th>Тест</th><th>Жалпы</th>${topics.map(t => `<th title="${esc(t.name)}">${t.code.split(".")[1]}</th>`).join("")}</tr>
+      ${students.map(s => `<tr><td class="sticky">${esc(s.full_name || s.username)}</td><td>${tests[s.id] || 0}</td><td>${badge(totalOf(s.id))}</td>${topics.map(t => `<td title="${esc(t.name)}">${badge(pctOf(cell[s.id + "|" + t.code]))}</td>`).join("")}</tr>`).join("")}
+      <tr class="avg"><td class="sticky">Сынып бойынша</td><td></td><td></td>${topics.map(t => `<td>${badge(pctOf(cls[t.code]))}</td>`).join("")}</tr>
+    </table>
+    </div>
+    <div class="row"><button class="btn ghost" id="csvMon">Excel (CSV) жүктеу</button></div>
+    <h2>Тақырыптар</h2>
+    <table><tr><th>Код</th><th>Тақырып</th><th>Сынып %</th></tr>
+      ${topics.map(t => `<tr><td>${t.code}</td><td>${esc(t.name)}</td><td>${badge(pctOf(cls[t.code]))}</td></tr>`).join("")}</table>
+    <p class="hint">Түстер: жасыл — 80% және жоғары, сары — 50–79%, қызыл — 50%-дан төмен, «—» — бұл тақырып бойынша сұрақ тапсырмаған.</p>`;
+
+  document.getElementById("csvMon").onclick = () => {
+    const head = ["Оқушы", "Логин", "Тест саны", "Жалпы %", ...topics.map(t => `${t.code} ${t.name}`)];
+    const rows = students.map(s => [s.full_name, s.username, tests[s.id] || 0, totalOf(s.id) ?? "", ...topics.map(t => pctOf(cell[s.id + "|" + t.code]) ?? "")]);
+    rows.push(["Сынып бойынша", "", "", "", ...topics.map(t => pctOf(cls[t.code]) ?? "")]);
+    const csv = [head, ...rows].map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
+    const a = document.createElement("a");
+    a.href = "data:text/csv;charset=utf-8," + encodeURIComponent("﻿" + csv);
+    a.download = `monitoring-${subj}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  };
 }
