@@ -75,7 +75,7 @@ function renderNav() {
   const nav = document.getElementById("nav");
   if (!nav) return;
   const p = Auth.profile;
-  nav.innerHTML = `<a href="#/">Басты бет</a>` + (p
+  nav.innerHTML = `<a href="#/">Басты бет</a><a href="#/goals/matsauat">Мақсаттар</a>` + (p
     ? `<a href="#/cabinet">Кабинет</a><span class="who">${esc(p.full_name || p.username)} <span class="tag">${ROLE_NAMES[p.role]}</span></span><a href="#/logout">Шығу</a>`
     : `<a href="#/history">Нәтижелер</a><a href="#/login">Кіру</a>`);
 }
@@ -141,6 +141,7 @@ async function studentView(box, userId, heading) {
       <div class="fact"><b>${avg}%</b><span>орташа нәтиже</span></div>
       <div class="fact"><b>${best}%</b><span>ең жақсы нәтиже</span></div>
     </div>
+    ${goalTable(aggregateGoals(list), "Оқу мақсаттары бойынша жалпы нәтиже")}
     <h2>Нәтижелер</h2>
     ${list.length ? `<table><tr><th>Күні</th><th>Тест</th><th>Балл</th><th>%</th></tr>
       ${list.map(r => `<tr><td>${fmtDate(r.created_at)}</td><td>${esc(r.title)}</td><td>${r.got} / ${r.max}</td><td>${pct(r.got, r.max)}%</td></tr>`).join("")}</table>`
@@ -264,4 +265,17 @@ function alertBox(msg) {
   const d = document.createElement("div");
   d.className = "card err"; d.textContent = msg;
   app.prepend(d); setTimeout(() => d.remove(), 5000);
+}
+
+function aggregateGoals(results) {
+  const agg = {};
+  results.forEach(r => {
+    const goals = r.details && r.details.goals;
+    if (!goals) return;
+    Object.entries(goals).forEach(([code, v]) => {
+      agg[code] = agg[code] || { got: 0, max: 0 };
+      agg[code].got += v.got; agg[code].max += v.max;
+    });
+  });
+  return agg;
 }

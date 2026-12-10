@@ -41,6 +41,8 @@ function home() {
       <div class="card"><h3>Математикалық сауаттылық</h3><p>${s} сұрақ · жауап бірден тексеріледі</p><a class="btn" href="#/practice/matsauat">Бастау</a></div>
       <div class="card"><h3>Математика (бейіндік)</h3><p>${m} сұрақ · контекстік және бірнеше жауапты тапсырмалар</p><a class="btn" href="#/practice/math">Бастау</a></div>
     </div>
+    <h2>Оқу мақсаттары</h2>
+    <div class="card"><p>Спецификацияның барлық тақырыптары мен оқу мақсаттары. Әр мақсат бойынша бөлек жаттығуға болады.</p><a class="btn" href="#/goals/matsauat">Мақсаттарды көру</a></div>
     <h2>ҰБТ сынағы</h2>
     <div class="card">
       <h3>Толық сынақ</h3>
@@ -54,11 +56,58 @@ function home() {
     </p></div>`;
 }
 
-function startPractice(key) {
+function startPractice(key, filter) {
   stopTimer();
   const subj = SUBJECTS[key];
-  state = { mode: "practice", key, title: subj.name, qs: shuffle(subj.questions), i: 0, sel: {}, checked: {} };
+  let qs = subj.questions, title = subj.name;
+  if (filter) {
+    qs = qs.filter(q => q.goal && (q.goal === filter || q.goal.startsWith(filter + ".")));
+    const info = goalInfo(filter);
+    title = `${subj.name} · ${filter}`;
+    if (!qs.length) {
+      app.innerHTML = `<div class="card"><h2 style="margin-top:0">${esc(filter)}</h2><p>${info ? esc(info.text) : ""}</p><p>Бұл мақсат бойынша сұрақтар әлі қосылмаған.</p><a class="btn" href="#/goals/${key}">Оқу мақсаттарына оралу</a></div>`;
+      return;
+    }
+  }
+  state = { mode: "practice", key, title, qs: shuffle(qs), i: 0, sel: {}, checked: {} };
   renderQuestion();
+}
+
+// ---------- Оқу мақсаттары ----------
+function goalInfo(code) {
+  for (const subj in GOALS) for (const sec of GOALS[subj]) for (const t of sec.topics) {
+    if (t.code === code) return { subj, text: t.name, topic: t, section: sec };
+    const g = t.goals.find(g => g.code === code);
+    if (g) return { subj, text: g.text, topic: t, section: sec };
+  }
+  return null;
+}
+function countQ(subj, code) { return SUBJECTS[subj].questions.filter(q => q.goal && (q.goal === code || q.goal.startsWith(code + "."))).length; }
+
+function goalsPage(subj) {
+  stopTimer();
+  if (!GOALS[subj]) subj = "matsauat";
+  const total = GOALS[subj].reduce((n, s) => n + s.topics.reduce((m, t) => m + t.goals.length, 0), 0);
+  app.innerHTML = `
+    <h1>Оқу мақсаттары</h1>
+    <p class="lead">ҰТО спецификациясы (2026 жылдан бастап) негізінде · ${total} мақсат. Мақсатты таңдап, сол бойынша жаттығыңыз.</p>
+    <div class="tabs">
+      <a class="${subj === "matsauat" ? "active" : ""}" href="#/goals/matsauat">Математикалық сауаттылық</a>
+      <a class="${subj === "math" ? "active" : ""}" href="#/goals/math">Математика</a>
+    </div>
+    ${GOALS[subj].map(sec => `
+      <div class="card goal-sec">
+        <h2>${sec.code}. ${esc(sec.name)}</h2>
+        ${sec.topics.map(t => { const n = countQ(subj, t.code); return `
+          <details>
+            <summary><span class="tag">${t.code}</span> ${esc(t.name)} <span class="qcount">${n} сұрақ</span></summary>
+            <ul class="goals">${t.goals.map(g => { const k = countQ(subj, g.code); return `
+              <li><span class="code">${g.code}</span><span class="gtext">${esc(g.text)}</span>
+                ${k ? `<a class="btn small" href="#/practice/${subj}/${encodeURIComponent(g.code)}">Жаттығу (${k})</a>` : `<span class="qcount">сұрақ жоқ</span>`}</li>`; }).join("")}
+            </ul>
+            ${n ? `<a class="btn ghost small" href="#/practice/${subj}/${encodeURIComponent(t.code)}">Тақырып бойынша жаттығу (${n})</a>` : ""}
+          </details>`; }).join("")}
+      </div>`).join("")}`;
 }
 
 function startExam() {
@@ -112,6 +161,7 @@ function renderQuestion() {
     <div class="progress"><div style="width:${((s.i + 1) / s.qs.length) * 100}%"></div></div>
     <div class="card">
       ${q.context ? `<div class="context">${esc(q.context)}</div>` : ""}
+      ${q.goal ? `<div class="goal-tag" title="${esc((goalInfo(q.goal) || {}).text || "")}">${esc(q.goal)} · ${esc((goalInfo(q.goal) || {}).text || "")}</div>` : ""}
       <p class="qtext">${esc(q.q)}</p>
       <div class="hint">${q.type === "multi" ? "Бір немесе бірнеше дұрыс жауапты таңдаңыз (2 балл)" : "Бір дұрыс жауапты таңдаңыз (1 балл)"}</div>
       ${opts}
@@ -152,7 +202,7 @@ function confirmFinish(empty) {
 }
 
 function totals() {
-  const by = {};
+  const by = {}, byGoal = {};
   let got = 0, max = 0;
   state.qs.forEach((q, k) => {
     const g = scoreQ(q, state.sel[k]), m = maxQ(q);
@@ -160,11 +210,12 @@ function totals() {
     const name = q.subj ? SUBJECTS[q.subj].name : state.title;
     by[name] = by[name] || { got: 0, max: 0 };
     by[name].got += g; by[name].max += m;
+    if (q.goal) { byGoal[q.goal] = byGoal[q.goal] || { got: 0, max: 0 }; byGoal[q.goal].got += g; byGoal[q.goal].max += m; }
   });
-  return { got, max, by };
+  return { got, max, by, byGoal };
 }
 
-function record(title, t) { const item = { date: Date.now(), title, got: t.got, max: t.max }; saveHistory(item); if (typeof Auth !== "undefined") Auth.saveResult(item, t.by); }
+function record(title, t) { const item = { date: Date.now(), title, got: t.got, max: t.max }; saveHistory(item); if (typeof Auth !== "undefined") Auth.saveResult(item, { subjects: t.by, goals: t.byGoal }); }
 function finishPractice() { const t = totals(); record(state.title + " (жаттығу)", t); renderResult(t); }
 function finishExam() { if (!state || state.done) return; state.done = true; stopTimer(); const t = totals(); record("ҰБТ сынағы", t); renderResult(t); }
 
@@ -187,6 +238,7 @@ function renderResult(t) {
       <table><tr><th>Пән</th><th>Балл</th></tr>${rows}</table>
       <div class="row" style="justify-content:center"><a class="btn" href="#/">Басты бетке</a>${typeof Auth !== "undefined" && Auth.profile ? '<a class="btn ghost" href="#/cabinet">Кабинетке</a>' : '<a class="btn ghost" href="#/login">Нәтижені сақтау үшін кіріңіз</a>'}</div>
     </div>
+    ${goalTable(t.byGoal, "Оқу мақсаттары бойынша нәтиже")}
     <h2>Жауаптарды талдау</h2>
     <div class="card">${review}</div>`;
   window.scrollTo(0, 0);
@@ -207,7 +259,8 @@ function history() {
 function route() {
   const h = location.hash.replace(/^#/, "") || "/";
   const p = h.split("/").filter(Boolean);
-  if (p[0] === "practice" && SUBJECTS[p[1]]) startPractice(p[1]);
+  if (p[0] === "practice" && SUBJECTS[p[1]]) startPractice(p[1], p[2] ? decodeURIComponent(p[2]) : null);
+  else if (p[0] === "goals") goalsPage(p[1] || "matsauat");
   else if (p[0] === "exam") startExam();
   else if (p[0] === "history") history();
   else if (p[0] === "login") loginPage("login");
@@ -217,3 +270,13 @@ function route() {
   else home();
 }
 window.addEventListener("hashchange", route);
+
+function goalTable(byGoal, title) {
+  const rows = Object.entries(byGoal || {}).map(([code, v]) => ({ code, ...v, p: v.max ? Math.round((v.got / v.max) * 100) : 0 })).sort((a, b) => a.p - b.p);
+  if (!rows.length) return "";
+  return `<h2>${esc(title)}</h2>
+    <table><tr><th>Код</th><th>Оқу мақсаты</th><th>Балл</th><th>%</th></tr>
+    ${rows.map(r => { const info = goalInfo(r.code); const subj = info ? info.subj : "";
+      return `<tr><td><a href="#/practice/${subj}/${encodeURIComponent(r.code)}">${esc(r.code)}</a></td><td>${esc(info ? info.text : "")}</td><td>${r.got} / ${r.max}</td><td><span class="pct ${r.p >= 80 ? "hi" : r.p >= 50 ? "mid" : "lo"}">${r.p}%</span></td></tr>`; }).join("")}
+    </table><p class="hint">Әлсіз мақсаттар жоғарыда. Кодты басып, сол мақсат бойынша жаттығуға болады.</p>`;
+}
