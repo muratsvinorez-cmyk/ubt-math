@@ -18,12 +18,15 @@ const Auth = {
   },
 
   async load(session) {
-    this.user = session ? session.user : null;
-    this.profile = null;
-    if (this.user) {
-      const { data } = await this.sb.from("profiles").select("*").eq("id", this.user.id).single();
-      this.profile = data;
+    const user = session ? session.user : null;
+    if (user && this.user && this.profile && user.id === this.user.id) { renderNav(); return; }
+    let profile = null;
+    if (user) {
+      const { data } = await this.sb.from("profiles").select("*").eq("id", user.id).single();
+      profile = data;
     }
+    this.user = user;
+    this.profile = profile;
     renderNav();
   },
 
