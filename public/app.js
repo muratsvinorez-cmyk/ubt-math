@@ -46,7 +46,7 @@ function home() {
     <h2>ҰБТ сынағы</h2>
     <div class="card">
       <h3>Толық сынақ</h3>
-      <p>Мат. сауаттылық (${SUBJECTS.matsauat.examCount} сұрақ) + Математика (${m} сұрақ). Әр сұраққа 2 минут, ҰБТ ережесімен бағаланады.</p>
+      <p>Мат. сауаттылық (${SUBJECTS.matsauat.examCount} сұрақ) + Математика (40 сұрақ, ҰБТ форматы). Сұрақтар банктен деңгейлер бойынша іріктеледі. Әр сұраққа 2 минут, ҰБТ ережесімен бағаланады.</p>
       <a class="btn" href="#/exam">Сынақты бастау</a>
     </div>
     <h2>ҰБТ форматы</h2>
@@ -70,7 +70,9 @@ function startPractice(key, filter, level) {
       return;
     }
   }
-  state = { mode: "practice", key, title, qs: shuffle(qs), i: 0, sel: {}, checked: {} };
+  qs = shuffle(qs);
+  if (!filter && qs.length > 20) { qs = qs.slice(0, 20); title += " · кездейсоқ 20 сұрақ"; }
+  state = { mode: "practice", key, title, qs, i: 0, sel: {}, checked: {} };
   renderQuestion();
 }
 
@@ -129,13 +131,27 @@ function startExam() {
   pool.forEach(q => { if (picked.length < SUBJECTS.matsauat.examCount && !picked.includes(q)) picked.push(q); });
   const order = { A: 0, B: 1, C: 2 };
   const ms = picked.slice(0, SUBJECTS.matsauat.examCount).sort((a, b) => order[levelOf(a)] - order[levelOf(b)]).map(q => ({ ...q, subj: "matsauat" }));
-  const math = SUBJECTS.math.questions;
-  const ordered = [...math.filter(q => q.type === "single" && !q.context), ...math.filter(q => q.context), ...math.filter(q => q.type === "multi")]
-    .map(q => ({ ...q, subj: "math" }));
+  const ordered = pickMathExam().map(q => ({ ...q, subj: "math" }));
   const qs = [...ms, ...ordered];
   state = { mode: "exam", title: "ҰБТ сынағы", qs, i: 0, sel: {}, endAt: Date.now() + qs.length * 2 * 60 * 1000 };
   timerId = setInterval(tick, 1000);
   renderQuestion();
+}
+
+// Математика: ҰБТ форматы — 40 тапсырма (бір жауапты + 1 контекст + бірнеше жауапты), деңгейлер ≈ 50/30/20
+function pickMathExam() {
+  const all = SUBJECTS.math.questions, N = 40;
+  const multi = shuffle(all.filter(q => q.type === "multi")).slice(0, 10);
+  const ctxNames = [...new Set(all.filter(q => q.context).map(q => q.context))];
+  const ctx = ctxNames.length ? all.filter(q => q.context === shuffle(ctxNames)[0]).slice(0, 5) : [];
+  const rest = N - multi.length - ctx.length;
+  const want = { A: Math.round(rest * 0.5), B: Math.round(rest * 0.3) }; want.C = rest - want.A - want.B;
+  const singles = shuffle(all.filter(q => q.type === "single" && !q.context)), picked = [];
+  singles.forEach(q => { const l = levelOf(q); if (want[l] > 0) { want[l]--; picked.push(q); } });
+  singles.forEach(q => { if (picked.length < rest && !picked.includes(q)) picked.push(q); });
+  const order = { A: 0, B: 1, C: 2 };
+  picked.sort((a, b) => order[levelOf(a)] - order[levelOf(b)]);
+  return [...picked, ...ctx, ...multi];
 }
 
 function tick() {
