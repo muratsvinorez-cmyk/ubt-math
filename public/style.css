@@ -102,3 +102,4 @@ table.mon tr.avg td { background: #f9fafb; font-weight: 700; }
 main { max-width: 1100px; }
 table.mon th.grp { background: #e8eefc; border-left: 2px solid #fff; }
 table.mon.subview th.subh { font-size: 11px; font-weight: 600; white-space: normal; min-width: 78px; max-width: 110px; line-height: 1.25; vertical-align: bottom; }
+.okbox { border-color: #bbf7d0; background: #f0fdf4; margin: 14px 0; font-size: 14px; }

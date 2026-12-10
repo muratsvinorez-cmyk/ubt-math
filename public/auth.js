@@ -344,7 +344,7 @@ async function monitoringPage(subj, period, view) {
   const box = document.getElementById("mon");
   if (!students.length) { box.innerHTML = `<div class="card"><p>Әзірге оқушы жоқ. Кабинетте оқушыларға логин жасаңыз.</p><a class="btn" href="#/cabinet">Кабинетке</a></div>`; return; }
 
-  const weak = units.map(u => ({ u, p: pctOf(cls[u.code]) })).filter(x => x.p !== null).sort((a, b) => a.p - b.p).slice(0, sub ? 5 : 3);
+  const weak = units.map(u => ({ u, p: pctOf(cls[u.code]) })).filter(x => x.p !== null && x.p < 80).sort((a, b) => a.p - b.p).slice(0, sub ? 5 : 3);
   const active = students.filter(s => tests[s.id]).length;
   let g0 = 0, m0 = 0; Object.values(cls).forEach(v => { g0 += v.got; m0 += v.max; });
   const avgAll = pctOf({ got: g0, max: m0 });
@@ -362,7 +362,7 @@ async function monitoringPage(subj, period, view) {
       <div class="fact"><b>${avgAll === null ? "—" : avgAll + "%"}</b><span>сынып бойынша орташа</span></div>
       <div class="fact"><b>${units.length}</b><span>${sub ? "тақырыпша" : "тақырып"}</span></div>
     </div>
-    ${weak.length ? `<div class="card warnbox"><b>Ең әлсіз ${sub ? "тақырыпшалар" : "тақырыптар"}:</b> ${weak.map(x => `<a href="#/practice/${subj}/${encodeURIComponent(x.u.code)}">${x.u.code}</a> ${esc(x.u.name)} — <b>${x.p}%</b>`).join("; ")}</div>` : `<div class="card"><p>Бұл кезеңде нәтиже жоқ. Оқушылар тест тапсырғанда кесте толады.</p></div>`}
+    ${weak.length ? `<div class="card warnbox"><b>Ең әлсіз ${sub ? "тақырыпшалар" : "тақырыптар"}:</b> ${weak.map(x => `<a href="#/practice/${subj}/${encodeURIComponent(x.u.code)}">${x.u.code}</a> ${esc(x.u.name)} — <b>${x.p}%</b>`).join("; ")}</div>` : (avgAll === null ? `<div class="card"><p>Бұл кезеңде нәтиже жоқ. Оқушылар тест тапсырғанда кесте толады.</p></div>` : `<div class="card okbox"><b>Әлсіз ${sub ? "тақырыпша" : "тақырып"} жоқ</b> — барлығы 80% және жоғары.</div>`)}
     <div class="scroll">
     <table class="mon ${sub ? "subview" : ""}">
       ${head}
